@@ -91,7 +91,7 @@ label.tg input{width:20px;height:20px;accent-color:var(--acc)}
     <h2>Nueva partida</h2>
     <div class="levels" id="levels"></div>
     <label class="tg"><input type="checkbox" id="showErr" checked> Marcar errores al instante</label>
-    <label class="tg"><input type="checkbox" id="autoNotes" checked> Limpiar notas automáticamente</label>
+    <label class="tg"><input type="checkbox" id="autoNotes" checked> Al escribir un número, borrarlo de las notas de su fila, columna y caja</label>
     <button id="restart">Reiniciar este tablero</button>
   </div>
   <p class="help">Teclado: flechas para moverse, 1–9 para escribir, N para notas, Supr para borrar, Ctrl+Z para deshacer. La partida se guarda en este navegador.</p>
@@ -186,7 +186,7 @@ function place(d){
   if(S.val[i]===d)return;
   push(i);S.val[i]=d;S.notes[i]=0;
   if(d!==S.sol[i])S.errs++;
-  else if(S.autoNotes)PEERS[i].forEach(j=>S.notes[j]&=~(1<<d));
+  if(S.autoNotes)PEERS[i].forEach(j=>S.notes[j]&=~(1<<d));
   commit();checkUnits(i);checkWin();
 }
 function erase(){const i=sel;if(S.won||S.puzzle[i]||(!S.val[i]&&!S.notes[i]))return;push(i);S.val[i]=0;S.notes[i]=0;commit()}
