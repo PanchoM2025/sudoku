@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku</title>
+<meta name="claude:search" content="Un juego de sudoku jugable en el navegador con tablero de 9x9. Se elige dificultad, se completan casillas con números, se toman notas a lápiz, se deshace, se piden pistas y se ve el tiempo y los errores. Tablero blanco con líneas negras sobre un fondo verde azulado profundo, con acento coral. Rompecabezas numérico clásico, puzzle lógico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#12434c,#0a2328);--panel:light-dark(#ffffff,#16262a);--cell:light-dark(#ffffff,#1c3034);--ink:light-dark(#10181a,#eef3f3);--soft:light-dark(#5b6b6e,#9fb2b5);--line:light-dark(#10181a,#cfdcdd);--thin:light-dark(#c6d1d2,#35494d);--peer:light-dark(#e6f0f1,#22393e);--same:light-dark(#bfe0e4,#2d5960);--sel:light-dark(#ffd8cc,#6b3426);--acc:#ff5a36;--user:light-dark(#1d5fd1,#8fb8ff);--on:#f4fbfb}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:clamp(16px,3vw,36px) max(16px,4vw);display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+h1{font:800 clamp(34px,6vw,50px)/1.05 Archivo,Inter,sans-serif;margin:0}
+.stats{display:flex;gap:20px;font-size:15px}
+.stats b{display:block;font:800 24px/1.1 Archivo,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.stats span{opacity:.8}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;background:var(--line);border:3px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.35);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.c{position:relative;background:var(--cell);color:var(--ink);border:0;margin:0 1px 1px 0;padding:0;font:600 clamp(20px,5.4vw,32px)/1 Archivo,Inter,sans-serif;display:grid;place-items:center;cursor:pointer}
+.c:nth-child(9n){margin-right:0}
+.c:nth-child(9n+3),.c:nth-child(9n+6){margin-right:3px}
+.c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){margin-bottom:3px}
+.c:nth-child(n+73){margin-bottom:0}
+.c.giv{font-weight:800}
+.c.usr{color:var(--user);font-weight:500}
+.c.peer{background:var(--peer)}
+.c.same{background:var(--same)}
+.c.sel{background:var(--sel)}
+.c.err{color:var(--acc)}
+.c.err.usr::after{content:"";position:absolute;inset:auto 22% 12%;height:3px;border-radius:2px;background:var(--acc)}
+.c:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font:500 clamp(9px,1.8vw,13px)/1 Inter,sans-serif;color:var(--soft)}
+.n i{font-style:normal;display:grid;place-items:center}
+.c.done{animation:pop .5s ease}
+@keyframes pop{50%{background:var(--same)}}
+aside{display:grid;gap:16px}
+.card{background:var(--panel);color:var(--ink);border-radius:10px;padding:16px;display:grid;gap:12px}
+.card h2{font:800 17px/1.2 Archivo,Inter,sans-serif;margin:0}
+.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button{font:600 16px/1 Inter,sans-serif;min-height:44px;border-radius:8px;border:2px solid var(--thin);background:var(--cell);color:var(--ink);cursor:pointer;padding:0 12px}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--cell);border-color:var(--ink)}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.pad button{padding:0;font:800 22px/1 Archivo,Inter,sans-serif;min-height:52px;display:grid;place-items:center;gap:2px}
+.pad button small{font:500 11px/1 Inter,sans-serif;color:var(--soft)}
+.pad button:disabled{opacity:.3;cursor:default}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tools button{font-size:14px;padding:0 4px}
+label.tg{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}
+label.tg input{width:20px;height:20px;accent-color:var(--acc)}
+.help{font-size:14px;color:var(--soft);margin:0}
+#msg{position:fixed;inset:0;display:none;place-items:center;background:rgb(0 0 0/.55);padding:16px;z-index:5}
+#msg.on{display:grid}
+#msg .card{max-width:360px;text-align:center;padding:28px}
+#msg h2{font-size:30px}
+.left{grid-column:1}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.left{grid-column:auto}.pad{gap:4px}}
+@media(prefers-reduced-motion:reduce){.c.done{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Sudoku</h1>
+  <div class="stats">
+    <div><b id="time">0:00</b><span>tiempo</span></div>
+    <div><b id="errs">0</b><span>errores</span></div>
+    <div><b id="hints">0</b><span>pistas</span></div>
+  </div>
+</header>
+<div class="left">
+  <div id="board" role="grid" aria-label="Tablero de sudoku"></div>
+</div>
+<aside>
+  <div class="card">
+    <div class="pad" id="pad"></div>
+    <div class="tools">
+      <button id="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+      <button id="erase" title="Borrar (Supr)">Borrar</button>
+      <button id="notes" aria-pressed="false" title="Notas (N)">Notas</button>
+      <button id="hint" title="Pista (H)">Pista</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Nueva partida</h2>
+    <div class="levels" id="levels"></div>
+    <label class="tg"><input type="checkbox" id="showErr" checked> Marcar errores al instante</label>
+    <label class="tg"><input type="checkbox" id="autoNotes" checked> Limpiar notas automáticamente</label>
+    <button id="restart">Reiniciar este tablero</button>
+  </div>
+  <p class="help">Teclado: flechas para moverse, 1–9 para escribir, N para notas, Supr para borrar, Ctrl+Z para deshacer. La partida se guarda en este navegador.</p>
+</aside>
+</main>
+<div id="msg" role="dialog" aria-modal="true" aria-labelledby="msgT">
+  <div class="card">
+    <h2 id="msgT">¡Resuelto!</h2>
+    <p id="msgB"></p>
+    <button class="go" id="again">Jugar otra</button>
+  </div>
+</div>
+<script>
+{
+const LEVELS=[["facil","Fácil",40],["medio","Medio",32],["dificil","Difícil",27],["experto","Experto",23]];
+const KEY="sudoku-v1";
+const $=id=>document.getElementById(id);
+const R=i=>Math.floor(i/9),C=i=>i%9,B=i=>Math.floor(R(i)/3)*3+Math.floor(C(i)/3);
+const PEERS=Array.from({length:81},(_,i)=>{const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(R(j)===R(i)||C(j)===C(i)||B(j)===B(i)))s.add(j);return[...s]});
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// Solver con máscaras de bits; cuenta soluciones hasta "limit"
+function solve(g,limit,rand){
+  g=g.slice();const rows=Array(9).fill(0),cols=Array(9).fill(0),box=Array(9).fill(0);
+  for(let i=0;i<81;i++)if(g[i]){const b=1<<g[i];rows[R(i)]|=b;cols[C(i)]|=b;box[B(i)]|=b}
+  let count=0,first=null;
+  const rec=()=>{
+    let best=-1,bm=0,bc=10;
+    for(let i=0;i<81;i++)if(!g[i]){const m=~(rows[R(i)]|cols[C(i)]|box[B(i)])&0x3FE;let c=0,x=m;while(x){x&=x-1;c++}if(c<bc){bc=c;best=i;bm=m;if(c<2)break}}
+    if(best<0){count++;if(!first)first=g.slice();return count>=limit}
+    if(!bc)return false;
+    const ds=[];for(let d=1;d<=9;d++)if(bm&(1<<d))ds.push(d);if(rand)shuffle(ds);
+    const r=R(best),c=C(best),b=B(best);
+    for(const d of ds){const bit=1<<d;g[best]=d;rows[r]|=bit;cols[c]|=bit;box[b]|=bit;
+      if(rec())return true;
+      rows[r]&=~bit;cols[c]&=~bit;box[b]&=~bit;g[best]=0}
+    return false};
+  rec();return{count,sol:first};
+}
+function generate(clues){
+  const sol=solve(Array(81).fill(0),1,true).sol;
+  const p=sol.slice();let n=81;
+  for(const i of shuffle([...Array(81).keys()])){
+    if(n<=clues)break;
+    const v=p[i];p[i]=0;
+    if(solve(p,2).count!==1)p[i]=v;else n--;
+  }
+  return{puzzle:p,sol};
+}
+
+let S,sel=40,noteMode=false,timer;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function newGame(lv){
+  const L=LEVELS.find(l=>l[0]===lv)||LEVELS[0];
+  const {puzzle,sol}=generate(L[2]);
+  S={lv:L[0],puzzle,sol,val:puzzle.slice(),notes:Array(81).fill(0),hist:[],errs:0,hints:0,t:0,won:false,showErr:S?S.showErr:true,autoNotes:S?S.autoNotes:true};
+  sel=puzzle.indexOf(0);$("msg").classList.remove("on");render();save();
+}
+
+const board=$("board");
+board.innerHTML=Array.from({length:81},(_,i)=>`<button class="c" role="gridcell" data-i="${i}" tabindex="-1"></button>`).join("");
+const cells=[...board.children];
+$("pad").innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" aria-label="Número ${d}">${d}<small></small></button>`).join("");
+$("levels").innerHTML=LEVELS.map(l=>`<button data-lv="${l[0]}">${l[1]}</button>`).join("");
+
+function render(){
+  const v=S.val,sv=v[sel];
+  cells.forEach((el,i)=>{
+    const given=!!S.puzzle[i],x=v[i];
+    const wrong=x&&!given&&S.showErr&&x!==S.sol[i];
+    el.className="c"+(given?" giv":x?" usr":"")+(i===sel?" sel":sv&&x===sv?" same":PEERS[sel].includes(i)?" peer":"")+(wrong?" err":"");
+    if(x)el.textContent=x;
+    else if(S.notes[i]){let h='<span class="n">';for(let d=1;d<=9;d++)h+=`<i>${S.notes[i]&(1<<d)?d:""}</i>`;el.innerHTML=h+"</span>"}
+    else el.textContent="";
+    el.tabIndex=i===sel?0:-1;
+    el.setAttribute("aria-label",`Fila ${R(i)+1}, columna ${C(i)+1}, ${x||"vacía"}`);
+  });
+  const cnt=Array(10).fill(0);v.forEach((x,i)=>{if(x&&x===S.sol[i])cnt[x]++});
+  $("pad").querySelectorAll("button").forEach(b=>{const d=+b.dataset.d,left=9-cnt[d];b.disabled=left<=0;b.querySelector("small").textContent=left>0?left:""});
+  $("levels").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lv===S.lv));
+  $("notes").setAttribute("aria-pressed",noteMode);
+  $("errs").textContent=S.errs;$("hints").textContent=S.hints;
+  $("showErr").checked=S.showErr;$("autoNotes").checked=S.autoNotes;
+  showTime();
+}
+const showTime=()=>{const t=S.t;$("time").textContent=(t>=3600?Math.floor(t/3600)+":"+String(Math.floor(t/60)%60).padStart(2,"0"):Math.floor(t/60))+":"+String(t%60).padStart(2,"0")};
+
+function push(i){S.hist.push([i,S.val[i],S.notes[i],PEERS[i].map(j=>S.notes[j])]);if(S.hist.length>300)S.hist.shift()}
+function place(d){
+  const i=sel;if(S.won||S.puzzle[i])return;
+  if(noteMode){if(S.val[i])return;push(i);S.notes[i]^=1<<d;return commit()}
+  if(S.val[i]===d)return;
+  push(i);S.val[i]=d;S.notes[i]=0;
+  if(d!==S.sol[i])S.errs++;
+  else if(S.autoNotes)PEERS[i].forEach(j=>S.notes[j]&=~(1<<d));
+  commit();checkUnits(i);checkWin();
+}
+function erase(){const i=sel;if(S.won||S.puzzle[i]||(!S.val[i]&&!S.notes[i]))return;push(i);S.val[i]=0;S.notes[i]=0;commit()}
+function undo(){const h=S.hist.pop();if(!h||S.won)return;const[i,v,n,pn]=h;S.val[i]=v;S.notes[i]=n;PEERS[i].forEach((j,k)=>S.notes[j]=pn[k]);sel=i;commit()}
+function hint(){
+  if(S.won)return;let i=sel;
+  if(S.puzzle[i]||S.val[i]===S.sol[i]){const cand=S.val.map((x,k)=>x===S.sol[k]?-1:k).filter(k=>k>=0);if(!cand.length)return;i=cand[Math.floor(Math.random()*cand.length)];sel=i}
+  push(i);S.val[i]=S.sol[i];S.notes[i]=0;S.hints++;
+  if(S.autoNotes)PEERS[i].forEach(j=>S.notes[j]&=~(1<<S.sol[i]));
+  commit();checkWin();
+}
+function commit(){render();save()}
+function checkUnits(i){
+  const groups=[k=>R(k)===R(i),k=>C(k)===C(i),k=>B(k)===B(i)];
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  groups.forEach(f=>{const ks=[...Array(81).keys()].filter(f);if(ks.every(k=>S.val[k]===S.sol[k]))ks.forEach(k=>{cells[k].classList.remove("done");void cells[k].offsetWidth;cells[k].classList.add("done")})});
+}
+function checkWin(){
+  if(S.val.every((x,i)=>x===S.sol[i])){S.won=true;save();
+    const name=LEVELS.find(l=>l[0]===S.lv)[1];
+    $("msgB").textContent=`Nivel ${name.toLowerCase()} en ${$("time").textContent}, con ${S.errs} ${S.errs===1?"error":"errores"} y ${S.hints} ${S.hints===1?"pista":"pistas"}.`;
+    $("msg").classList.add("on");$("again").focus()}
+}
+
+board.addEventListener("click",e=>{const c=e.target.closest(".c");if(!c)return;sel=+c.dataset.i;render();c.focus()});
+$("pad").addEventListener("click",e=>{const b=e.target.closest("button");if(b)place(+b.dataset.d)});
+$("levels").addEventListener("click",e=>{const b=e.target.closest("button");if(b)newGame(b.dataset.lv)});
+$("undo").onclick=undo;$("erase").onclick=erase;$("hint").onclick=hint;
+$("notes").onclick=()=>{noteMode=!noteMode;render()};
+$("restart").onclick=()=>{S.val=S.puzzle.slice();S.notes=Array(81).fill(0);S.hist=[];S.errs=0;S.hints=0;S.t=0;S.won=false;commit()};
+$("showErr").onchange=e=>{S.showErr=e.target.checked;commit()};
+$("autoNotes").onchange=e=>{S.autoNotes=e.target.checked;commit()};
+$("again").onclick=()=>newGame(S.lv);
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||$("msg").classList.contains("on"))return;
+  const k=e.key;
+  if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==="z"){e.preventDefault();return undo()}
+  if(/^[1-9]$/.test(k))return place(+k);
+  if(k==="Backspace"||k==="Delete"||k==="0")return erase();
+  if(k==="n"||k==="N"){noteMode=!noteMode;return render()}
+  if(k==="h"||k==="H")return hint();
+  const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[k];
+  if(mv!==undefined){e.preventDefault();let r=R(sel),c=C(sel);if(mv===-9)r=(r+8)%9;if(mv===9)r=(r+1)%9;if(mv===-1)c=(c+8)%9;if(mv===1)c=(c+1)%9;sel=r*9+c;render();if(board.contains(document.activeElement))cells[sel].focus()}
+});
+
+function start(d){
+  let s=d&&d.S;
+  if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+  if(s&&Array.isArray(s.val)&&s.val.length===81){S=s;if(d&&typeof d.sel==="number")sel=d.sel;else sel=Math.max(0,S.val.indexOf(0));render();if(S.won)checkWin()}
+  else newGame("facil");
+  clearInterval(timer);
+  timer=setInterval(()=>{if(!S.won&&!document.hidden){S.t++;showTime();if(S.t%5===0)save()}},1000);
+}
+window.claude?.hot?.snapshot(()=>({S,sel}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
