@@ -95,7 +95,7 @@ label.tg input{width:20px;height:20px;accent-color:var(--acc)}
     <label class="tg"><input type="checkbox" id="autoNotes" checked> Al escribir un número, borrarlo de las notas de su fila, columna y caja</label>
     <button id="restart">Reiniciar este tablero</button>
   </div>
-  <p class="help">Teclado: flechas para moverse, 1–9 para escribir, N para notas, Supr para borrar, Ctrl+Z para deshacer. La partida se guarda en este navegador. Versión 3.</p>
+  <p class="help">Teclado: flechas para moverse, 1–9 para escribir, N para notas, Supr para borrar, Ctrl+Z para deshacer. La partida se guarda en este navegador. Versión 4.</p>
 </aside>
 </main>
 <div id="msg" role="dialog" aria-modal="true" aria-labelledby="msgT">
@@ -199,7 +199,8 @@ function hint(){
   if(S.autoNotes)PEERS[i].forEach(j=>S.notes[j]&=~(1<<S.sol[i]));
   commit();checkWin();
 }
-function commit(){render();save()}
+function clean(){if(S.autoNotes)S.val.forEach((x,i)=>{if(x)PEERS[i].forEach(j=>S.notes[j]&=~(1<<x))})}
+function commit(){clean();render();save()}
 function checkUnits(i){
   const groups=[k=>R(k)===R(i),k=>C(k)===C(i),k=>B(k)===B(i)];
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
@@ -237,7 +238,7 @@ document.addEventListener("keydown",e=>{
 function start(d){
   let s=d&&d.S;
   if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
-  if(s&&Array.isArray(s.val)&&s.val.length===81){S=s;if(d&&typeof d.sel==="number")sel=d.sel;else sel=Math.max(0,S.val.indexOf(0));render();if(S.won)checkWin()}
+  if(s&&Array.isArray(s.val)&&s.val.length===81){S=s;if(d&&typeof d.sel==="number")sel=d.sel;else sel=Math.max(0,S.val.indexOf(0));clean();render();if(S.won)newGame(S.lv)}
   else newGame("facil");
   clearInterval(timer);
   timer=setInterval(()=>{if(!S.won&&!document.hidden){S.t++;showTime();if(S.t%5===0)save()}},1000);
